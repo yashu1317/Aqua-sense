@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AquaClass — Water Quality Classification Program</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    input[type="range"] { accent-color: #0284c7; }
+    .tab-active { background-color: #0284c7; color: #ffffff; }
+    .tab-inactive { color: #475569; }
+    .tab-inactive:hover { background-color: #f1f5f9; color: #0f172a; }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Entry Splash & Staggered Reveal Animations */
+    #entry-splash {
+      transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #entry-splash.splash-exit {
+      opacity: 0;
+      transform: scale(1.03);
+      pointer-events: none;
+    }
+    .ripple-ring {
+      animation: rippleExpand 1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+    .ripple-ring-delay {
+      animation: rippleExpand 1.8s cubic-bezier(0.16, 1, 0.3, 1) 0.55s infinite;
+    }
+    @keyframes rippleExpand {
+      0% { transform: scale(0.75); opacity: 0.75; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+    .droplet-drop {
+      animation: dropletDrop 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes dropletDrop {
+      0% { opacity: 0; transform: translateY(-28px) scale(0.7); }
+      65% { opacity: 1; transform: translateY(4px) scale(1.06); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .splash-text-up {
+      opacity: 0;
+      animation: splashTextUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.25s forwards;
+    }
+    @keyframes splashTextUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .splash-bar-fill {
+      width: 0%;
+      animation: splashBarFill 1.25s cubic-bezier(0.4, 0, 0.2, 1) 0.15s forwards;
+    }
+    @keyframes splashBarFill {
+      0% { width: 0%; }
+      100% { width: 100%; }
+    }
+    .app-reveal {
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .app-reveal.revealed {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Entry Animation Splash Overlay -->
+  <div id="entry-splash" class="fixed inset-0 z-50 bg-gradient-to-br from-sky-950 via-sky-900 to-cyan-900 text-white flex flex-col items-center justify-center p-6">
+    <div class="relative flex items-center justify-center mb-6">
+      <span class="ripple-ring absolute w-24 h-24 rounded-full border-2 border-cyan-300/50"></span>
+      <span class="ripple-ring-delay absolute w-24 h-24 rounded-full border-2 border-sky-300/40"></span>
+      <div class="droplet-drop relative w-20 h-20 rounded-3xl bg-gradient-to-tr from-sky-500 to-cyan-400 shadow-2xl shadow-cyan-500/30 flex items-center justify-center border border-white/25">
+        <i data-lucide="droplets" class="w-10 h-10 text-white"></i>
+      </div>
+    </div>
+    <div class="splash-text-up text-center space-y-1.5">
+      <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">AquaClass</h2>
+      <p class="text-xs sm:text-sm text-sky-200 tracking-wide uppercase font-medium">Water Quality Classification Program</p>
+      <p class="text-xs text-cyan-200/80">pH · Turbidity · Total Hardness</p>
+    </div>
+    <div class="splash-text-up w-48 h-1.5 bg-white/15 rounded-full overflow-hidden mt-7">
+      <div class="splash-bar-fill h-full bg-gradient-to-r from-cyan-300 to-sky-400 rounded-full"></div>
+    </div>
+    <button id="btn-skip-splash" class="mt-6 text-xs text-sky-200/70 hover:text-white transition-colors cursor-pointer">Skip intro</button>
+  </div>
+
+  <!-- Top Navigation -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="droplets" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">AquaClass</h1>
+          <p class="text-xs text-slate-500 hidden sm:block truncate">pH · Turbidity · Total Hardness Classifier</p>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl" aria-label="Primary">
+        <button id="nav-classifier" data-tab="classifier" class="tab-btn tab-active px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+          <span>Classifier</span>
+        </button>
+        <button id="nav-log" data-tab="log" class="tab-btn tab-inactive px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="table-2" class="w-4 h-4"></i>
+          <span>Sample Log</span>
+          <span id="log-count-badge" class="ml-0.5 px-1.5 py-0.5 text-[11px] rounded-full bg-sky-100 text-sky-700 font-semibold">0</span>
+        </button>
+        <button id="nav-standards" data-tab="standards" class="tab-btn tab-inactive px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="book-open-check" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Standards</span>
+          <span class="sm:hidden">Guide</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-sm px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 fade-in">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toast-msg">Saved</span>
+  </div>
+
+  <main id="main-shell" class="app-reveal flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- VIEW 1: CLASSIFIER -->
+    <section id="view-classifier" class="space-y-6 fade-in">
+
+      <!-- Top Control Bar: Standard & Presets -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 mr-1">Standard:</span>
+          <div class="inline-flex rounded-xl bg-slate-100 p-1">
+            <button id="std-bis" data-std="BIS" class="std-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-sky-700 shadow-sm cursor-pointer transition-all">BIS IS 10500:2012</button>
+            <button id="std-who" data-std="WHO" class="std-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer transition-all">WHO Guidelines</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 mr-1">Presets:</span>
+          <button data-preset="tap" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 cursor-pointer transition-colors">Tap (Optimal)</button>
+          <button data-preset="borewell" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 cursor-pointer transition-colors">Hard Borewell</button>
+          <button data-preset="monsoon" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-orange-50 text-orange-800 hover:bg-orange-100 border border-orange-200 cursor-pointer transition-colors">Turbid Runoff</button>
+          <button data-preset="rain" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-sky-50 text-sky-800 hover:bg-sky-100 border border-sky-200 cursor-pointer transition-colors">Acidic Rainwater</button>
+          <button data-preset="effluent" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-rose-50 text-rose-800 hover:bg-rose-100 border border-rose-200 cursor-pointer transition-colors">Poor / Effluent</button>
+        </div>
+      </div>
+
+      <!-- Main Grid: Inputs (Left) + Classification Results (Right) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left Column: Parameter Inputs & Save -->
+        <div class="lg:col-span-5 space-y-5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-6">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-bold text-slate-900">Sample Parameters</h2>
+              <button id="btn-reset" class="text-xs font-medium text-slate-500 hover:text-sky-600 flex items-center gap-1 cursor-pointer">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                <span>Reset</span>
+              </button>
+            </div>
+
+            <!-- pH Input -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <label for="num-ph" class="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+                  pH Level
+                </label>
+                <div class="flex items-center gap-1.5">
+                  <input id="num-ph" type="number" min="0" max="14" step="0.1" value="7.2" class="w-20 px-2.5 py-1 text-right text-sm font-semibold border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                  <span class="text-xs text-slate-500 w-8">pH</span>
+                </div>
+              </div>
+              <input id="range-ph" type="range" min="0" max="14" step="0.1" value="7.2" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer" />
+              <div class="flex justify-between text-[11px] text-slate-500">
+                <span>0 (Acidic)</span>
+                <span class="text-emerald-600 font-medium">Optimal: 6.5 – 8.5</span>
+                <span>14 (Alkaline)</span>
+              </div>
+            </div>
+
+            <!-- Turbidity Input -->
+            <div class="space-y-2 pt-2 border-t border-slate-100">
+              <div class="flex items-center justify-between gap-2">
+                <label for="num-turbidity" class="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                  Turbidity
+                </label>
+                <div class="flex items-center gap-1.5">
+                  <input id="num-turbidity" type="number" min="0" max="500" step="0.1" value="0.8" class="w-20 px-2.5 py-1 text-right text-sm font-semibold border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                  <span class="text-xs text-slate-500 w-8">NTU</span>
+                </div>
+              </div>
+              <input id="range-turbidity" type="range" min="0" max="25" step="0.1" value="0.8" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer" />
+              <div class="flex justify-between text-[11px] text-slate-500">
+                <span>0 NTU</span>
+                <span class="text-emerald-600 font-medium">Accept: ≤ 1 · Max: 5 NTU</span>
+                <span>25+ NTU</span>
+              </div>
+            </div>
+
+            <!-- Hardness Input -->
+            <div class="space-y-2 pt-2 border-t border-slate-100">
+              <div class="flex items-center justify-between gap-2">
+                <label for="num-hardness" class="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-cyan-600"></span>
+                  Total Hardness
+                </label>
+                <div class="flex items-center gap-1.5">
+                  <input id="num-hardness" type="number" min="0" max="2000" step="1" value="110" class="w-20 px-2.5 py-1 text-right text-sm font-semibold border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                  <span class="text-xs text-slate-500 w-8">mg/L</span>
+                </div>
+              </div>
+              <input id="range-hardness" type="range" min="0" max="800" step="1" value="110" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer" />
+              <div class="flex justify-between text-[11px] text-slate-500">
+                <span>0 mg/L</span>
+                <span id="hardness-limit-hint" class="text-emerald-600 font-medium">Accept: ≤ 200 · Max: 600</span>
+                <span>800+ mg/L</span>
+              </div>
+            </div>
+
+            <!-- Save to Log -->
+            <div class="pt-4 border-t border-slate-200 space-y-2.5">
+              <label for="sample-name-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-500">Log This Sample</label>
+              <div class="flex gap-2">
+                <input id="sample-name-input" type="text" placeholder="e.g., Borewell #2 or Kitchen Tap" class="flex-1 min-w-0 px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                <button id="btn-save-sample" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer">
+                  <i data-lucide="plus" class="w-4 h-4"></i>
+                  <span>Save</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Treatment Recommendations Card -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <div class="flex items-center gap-2">
+              <i data-lucide="wrench" class="w-4 h-4 text-sky-600"></i>
+              <h3 class="text-sm font-bold text-slate-900">Recommended Actions &amp; Treatment</h3>
+            </div>
+            <ul id="treatment-list" class="space-y-2 text-sm text-slate-700">
+              <!-- Populated dynamically -->
+            </ul>
+          </div>
+        </div>
+
+        <!-- Right Column: Overall Verdict, Parameter Cards & Charts -->
+        <div class="lg:col-span-7 space-y-5">
+
+          <!-- Overall Classification Banner -->
+          <div id="verdict-card" class="rounded-2xl border p-5 shadow-sm transition-colors bg-emerald-50 border-emerald-200">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="space-y-1">
+                <div class="flex items-center gap-2">
+                  <span id="verdict-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide bg-emerald-600 text-white">Class A</span>
+                  <span id="verdict-std-label" class="text-xs font-medium text-slate-600">Evaluated against BIS IS 10500:2012</span>
+                </div>
+                <h2 id="verdict-title" class="text-xl sm:text-2xl font-extrabold text-slate-900">Excellent — Potable Water</h2>
+                <p id="verdict-summary" class="text-sm text-slate-700">All three parameters fall within acceptable drinking water limits.</p>
+              </div>
+              <div class="bg-white/90 backdrop-blur rounded-2xl px-5 py-3 border border-black/5 text-center shrink-0">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">WQI Score</div>
+                <div id="wqi-score" class="text-3xl font-extrabold text-emerald-600">94</div>
+                <div class="text-[11px] text-slate-500">out of 100</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3 Parameter Status Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <!-- pH Card -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">pH</span>
+                <span id="ph-status-pill" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700">Optimal</span>
+              </div>
+              <div id="ph-card-val" class="text-2xl font-bold text-slate-900">7.2</div>
+              <p id="ph-card-desc" class="text-xs text-slate-600">Neutral; non-corrosive and suitable for disinfection.</p>
+            </div>
+
+            <!-- Turbidity Card -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Turbidity</span>
+                <span id="turb-status-pill" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700">Clear</span>
+              </div>
+              <div id="turb-card-val" class="text-2xl font-bold text-slate-900">0.8 NTU</div>
+              <p id="turb-card-desc" class="text-xs text-slate-600">Below 1 NTU ideal threshold for effective disinfection.</p>
+            </div>
+
+            <!-- Hardness Card -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Hardness</span>
+                <span id="hard-status-pill" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 text-sky-700">Moderately Hard</span>
+              </div>
+              <div id="hard-card-val" class="text-2xl font-bold text-slate-900">110 mg/L</div>
+              <p id="hard-card-desc" class="text-xs text-slate-600">USGS: Moderately Hard · Acceptable under BIS.</p>
+            </div>
+          </div>
+
+          <!-- Charts Row -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <h3 class="text-sm font-bold text-slate-900 mb-1">Limit Utilization (% of Max Permissible)</h3>
+              <p class="text-xs text-slate-500 mb-3">Values above 100% exceed the selected standard's upper limit.</p>
+              <div class="relative h-60">
+                <canvas id="barChart"></canvas>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <h3 class="text-sm font-bold text-slate-900 mb-1">Water Quality Profile</h3>
+              <p class="text-xs text-slate-500 mb-3">Normalized 0–100 sub-scores (higher is better).</p>
+              <div class="relative h-60">
+                <canvas id="radarChart"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: SAMPLE LOG & BATCH CSV -->
+    <section id="view-log" class="hidden space-y-6 fade-in">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Samples</div>
+          <div id="stat-total" class="text-2xl font-extrabold text-slate-900 mt-1">0</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Potable (Class A &amp; B)</div>
+          <div id="stat-potable" class="text-2xl font-extrabold text-emerald-600 mt-1">0%</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Average WQI</div>
+          <div id="stat-avg-wqi" class="text-2xl font-extrabold text-sky-600 mt-1">—</div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Classified Sample Log &amp; Batch CSV</h2>
+            <p class="text-xs text-slate-500">Upload a CSV (<code class="bg-slate-100 px-1 rounded">name,ph,turbidity,hardness</code>) to classify multiple samples at once, or export your log.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-xl cursor-pointer transition-colors flex items-center gap-1.5">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+              <span>Import CSV</span>
+              <input id="csv-import" type="file" accept=".csv,text/csv" class="hidden" />
+            </label>
+            <button id="btn-load-demo-batch" class="px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold rounded-xl cursor-pointer transition-colors">Load Sample Batch</button>
+            <button id="btn-export-csv" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-xl cursor-pointer transition-colors flex items-center gap-1.5">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>Export CSV</span>
+            </button>
+            <button id="btn-clear-log" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold rounded-xl cursor-pointer transition-colors">Clear All</button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500">
+                <th class="py-3 px-3">Sample</th>
+                <th class="py-3 px-3">pH</th>
+                <th class="py-3 px-3">Turbidity (NTU)</th>
+                <th class="py-3 px-3">Hardness (mg/L)</th>
+                <th class="py-3 px-3">USGS Class</th>
+                <th class="py-3 px-3">WQI</th>
+                <th class="py-3 px-3">Verdict</th>
+                <th class="py-3 px-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="log-tbody" class="divide-y divide-slate-100">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: STANDARDS & METHODOLOGY -->
+    <section id="view-standards" class="hidden space-y-6 fade-in">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <h2 class="text-lg font-bold text-slate-900">Drinking Water Quality Reference Standards</h2>
+        <p class="text-sm text-slate-600">Classification thresholds in AquaClass are grounded in the Bureau of Indian Standards (BIS IS 10500:2012), World Health Organization (WHO) Guidelines, U.S. EPA Safe Drinking Water Act (SDWA), and USGS hardness scale.</p>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500 bg-slate-50">
+                <th class="py-3 px-4">Parameter</th>
+                <th class="py-3 px-4">BIS IS 10500:2012 (Acceptable / Permissible)</th>
+                <th class="py-3 px-4">WHO Guidelines</th>
+                <th class="py-3 px-4">Operational &amp; Health Significance</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr>
+                <td class="py-3 px-4 font-semibold text-slate-900">pH</td>
+                <td class="py-3 px-4">6.5 – 8.5 (No relaxation)</td>
+                <td class="py-3 px-4">6.5 – 8.5 (&lt; 8.0 preferred for chlorine disinfection)</td>
+                <td class="py-3 px-4 text-slate-600">Low pH (&lt; 6.5) causes pipe corrosion and metallic taste; high pH (&gt; 8.5) reduces chlorine efficacy and causes soapy feel.</td>
+              </tr>
+              <tr>
+                <td class="py-3 px-4 font-semibold text-slate-900">Turbidity</td>
+                <td class="py-3 px-4">1 NTU / 5 NTU</td>
+                <td class="py-3 px-4">Ideally &lt; 1 NTU; &lt; 5 NTU recommended (U.S. EPA SDWA: ≤ 0.3 NTU in 95% of samples, never &gt; 1 NTU)</td>
+                <td class="py-3 px-4 text-slate-600">Suspended clay, silt, or organic matter shield pathogens from disinfection and indicate filtration issues.</td>
+              </tr>
+              <tr>
+                <td class="py-3 px-4 font-semibold text-slate-900">Total Hardness (as CaCO₃)</td>
+                <td class="py-3 px-4">200 mg/L / 600 mg/L</td>
+                <td class="py-3 px-4">No health-based limit; scale &amp; soap-scum above ~200–500 mg/L</td>
+                <td class="py-3 px-4 text-slate-600">Dissolved calcium and magnesium cause limescale in boilers, heaters, and plumbing; moderate mineral content is nutritionally benign.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+          <h3 class="text-base font-bold text-slate-900">USGS Water Hardness Scale</h3>
+          <div class="space-y-2 text-sm">
+            <div class="flex justify-between p-2.5 rounded-xl bg-sky-50 border border-sky-100">
+              <span class="font-semibold text-sky-900">Soft</span>
+              <span class="text-sky-700 font-medium">0 – 60 mg/L as CaCO₃</span>
+            </div>
+            <div class="flex justify-between p-2.5 rounded-xl bg-emerald-50 border border-emerald-100">
+              <span class="font-semibold text-emerald-900">Moderately Hard</span>
+              <span class="text-emerald-700 font-medium">61 – 120 mg/L as CaCO₃</span>
+            </div>
+            <div class="flex justify-between p-2.5 rounded-xl bg-amber-50 border border-amber-100">
+              <span class="font-semibold text-amber-900">Hard</span>
+              <span class="text-amber-700 font-medium">121 – 180 mg/L as CaCO₃</span>
+            </div>
+            <div class="flex justify-between p-2.5 rounded-xl bg-rose-50 border border-rose-100">
+              <span class="font-semibold text-rose-900">Very Hard</span>
+              <span class="text-rose-700 font-medium">&gt; 180 mg/L as CaCO₃</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+          <h3 class="text-base font-bold text-slate-900">Classification Tiers &amp; WQI Logic</h3>
+          <ul class="space-y-2.5 text-sm text-slate-700">
+            <li class="flex gap-2.5"><span class="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-xs font-bold h-fit">Class A</span><span><strong>Excellent (Potable):</strong> All three parameters within acceptable limits (pH 6.5–8.5, Turbidity ≤ 1 NTU, Hardness ≤ 200 mg/L).</span></li>
+            <li class="flex gap-2.5"><span class="px-2 py-0.5 rounded-md bg-amber-500 text-white text-xs font-bold h-fit">Class B</span><span><strong>Acceptable / Permissible:</strong> pH 6.5–8.5, Turbidity ≤ 5 NTU, Hardness ≤ 600 mg/L (BIS) or ≤ 500 mg/L (WHO).</span></li>
+            <li class="flex gap-2.5"><span class="px-2 py-0.5 rounded-md bg-orange-600 text-white text-xs font-bold h-fit">Class C</span><span><strong>Needs Treatment:</strong> Moderately outside permissible limits; requires filtration, softening, or pH correction before drinking.</span></li>
+            <li class="flex gap-2.5"><span class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-xs font-bold h-fit">Class D</span><span><strong>Unsafe / Non-Potable:</strong> Severe violation (pH &lt; 5.5 or &gt; 9.5, Turbidity &gt; 15 NTU, or Hardness &gt; 800 mg/L).</span></li>
+          </ul>
+          <p class="text-xs text-slate-500 pt-1">Weighted WQI combines sub-scores for Turbidity (40%), pH neutrality (35%), and Hardness (25%).</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'aquaclass_samples_v1';
+      const PRESETS = {
+        tap:      { name: 'Municipal Tap (Optimal)', ph: 7.2, turbidity: 0.6, hardness: 95 },
+        borewell: { name: 'Hard Borewell',           ph: 7.6, turbidity: 1.2, hardness: 340 },
+        monsoon:  { name: 'Monsoon Surface Water',   ph: 6.9, turbidity: 8.5, hardness: 75 },
+        rain:     { name: 'Acidic Rainwater',        ph: 5.4, turbidity: 2.1, hardness: 22 },
+        effluent: { name: 'Poor / Effluent',         ph: 9.2, turbidity: 14.0, hardness: 640 }
+      };
+
+      const state = {
+        standard: 'BIS', // 'BIS' | 'WHO'
+        ph: 7.2,
+        turbidity: 0.8,
+        hardness: 110,
+        samples: []
+      };
+
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) state.samples = parsed;
+        }
+      } catch (e) {}
+
+      function persistSamples() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.samples));
+        } catch (e) {}
+      }
+
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        document.getElementById('toast-msg').textContent = msg;
+        toast.classList.remove('hidden');
+        clearTimeout(window.__toastTimer);
+        window.__toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
+      }
+
+      function getUsgsHardnessClass(h) {
+        if (h <= 60) return 'Soft';
+        if (h <= 120) return 'Moderately Hard';
+        if (h <= 180) return 'Hard';
+        return 'Very Hard';
+      }
+
+      function classifyWater(ph, turb, hard, standard) {
+        const hardMaxPerm = standard === 'BIS' ? 600 : 500;
+        const hardAccept = 200;
+        const turbAccept = 1;
+        const turbMaxPerm = 5;
+
+        // Sub-scores (0-100)
+        const phDist = ph >= 6.5 && ph <= 8.5 ? 0 : (ph < 6.5 ? 6.5 - ph : ph - 8.5);
+        const phCenterDist = Math.abs(ph - 7.2);
+        const phScore = ph >= 6.5 && ph <= 8.5
+          ? Math.max(82, Math.round(100 - phCenterDist * 10))
+          : Math.max(0, Math.round(75 - phDist * 28));
+
+        let turbScore;
+        if (turb <= 1) turbScore = Math.round(100 - turb * 12);
+        else if (turb <= 5) turbScore = Math.round(88 - ((turb - 1) / 4) * 28);
+        else if (turb <= 15) turbScore = Math.round(60 - ((turb - 5) / 10) * 40);
+        else turbScore = Math.max(0, Math.round(20 - (turb - 15) * 1.5));
+
+        let hardScore;
+        if (hard <= 200) hardScore = Math.round(100 - (hard / 200) * 15);
+        else if (hard <= hardMaxPerm) hardScore = Math.round(85 - ((hard - 200) / (hardMaxPerm - 200)) * 35);
+        else hardScore = Math.max(0, Math.round(50 - ((hard - hardMaxPerm) / 300) * 40));
+
+        const wqi = Math.max(0, Math.min(100, Math.round(phScore * 0.35 + turbScore * 0.40 + hardScore * 0.25)));
+
+        // Per-parameter labels
+        let phLabel, phTone, phDesc;
+        if (ph >= 6.5 && ph <= 8.5) {
+          phLabel = 'Optimal'; phTone = 'emerald';
+          phDesc = standard === 'WHO' && ph > 8.0
+            ? 'Within 6.5–8.5, though < 8.0 is preferred for chlorine disinfection.'
+            : 'Within 6.5–8.5 acceptable drinking range; non-corrosive.';
+        } else if (ph >= 5.5 && ph < 6.5) {
+          phLabel = 'Mildly Acidic'; phTone = 'amber';
+          phDesc = 'Below 6.5; may corrode metal pipes and leach plumbing metals.';
+        } else if (ph < 5.5) {
+          phLabel = 'Strongly Acidic'; phTone = 'rose';
+          phDesc = 'Severe acidity (< 5.5); unsafe without neutralization.';
+        } else if (ph <= 9.5) {
+          phLabel = 'Mildly Alkaline'; phTone = 'amber';
+          phDesc = 'Above 8.5; reduces disinfection efficiency and causes bitter/soapy taste.';
+        } else {
+          phLabel = 'Strongly Alkaline'; phTone = 'rose';
+          phDesc = 'Severe alkalinity (> 9.5); unsuitable for drinking.';
+        }
+
+        let turbLabel, turbTone, turbDesc;
+        if (turb <= turbAccept) {
+          turbLabel = 'Crystal Clear'; turbTone = 'emerald';
+          turbDesc = '≤ 1 NTU acceptable limit; supports effective disinfection.';
+        } else if (turb <= turbMaxPerm) {
+          turbLabel = 'Permissible'; turbTone = 'amber';
+          turbDesc = '1–5 NTU: acceptable only if no clearer source is available.';
+        } else if (turb <= 15) {
+          turbLabel = 'Turbid'; turbTone = 'orange';
+          turbDesc = 'Exceeds 5 NTU max limit; shields microbes from disinfection.';
+        } else {
+          turbLabel = 'High Turbidity'; turbTone = 'rose';
+          turbDesc = 'Heavily suspended solids (> 15 NTU); requires coagulation & filtration.';
+        }
+
+        const usgsClass = getUsgsHardnessClass(hard);
+        let hardTone, hardDesc;
+        if (hard <= hardAccept) {
+          hardTone = hard <= 120 ? 'sky' : 'emerald';
+          hardDesc = `USGS: ${usgsClass} · Within ≤ 200 mg/L acceptable limit.`;
+        } else if (hard <= hardMaxPerm) {
+          hardTone = 'amber';
+          hardDesc = `USGS: ${usgsClass} · Permissible (201–${hardMaxPerm} mg/L); causes scale.`;
+        } else {
+          hardTone = 'rose';
+          hardDesc = `USGS: ${usgsClass} · Exceeds ${hardMaxPerm} mg/L max limit.`;
+        }
+
+        // Overall Class
+        let overallClass, title, summary, theme;
+        const isSevere = ph < 5.5 || ph > 9.5 || turb > 15 || hard > 800;
+        const isTreat = !isSevere && (ph < 6.5 || ph > 8.5 || turb > turbMaxPerm || hard > hardMaxPerm);
+        const isExcellent = ph >= 6.5 && ph <= 8.5 && turb <= turbAccept && hard <= hardAccept;
+
+        if (isExcellent) {
+          overallClass = 'Class A';
+          title = 'Excellent — Potable Water';
+          summary = `All parameters meet ${standard === 'BIS' ? 'BIS IS 10500:2012' : 'WHO'} acceptable limits.`;
+          theme = 'emerald';
+        } else if (!isSevere && !isTreat) {
+          overallClass = 'Class B';
+          title = 'Acceptable — Permissible Range';
+          summary = 'Safe for use when no higher-quality source is available; minor aesthetic or scaling trade-offs.';
+          theme = 'amber';
+        } else if (isTreat) {
+          overallClass = 'Class C';
+          title = 'Needs Treatment Before Use';
+          summary = 'One or more parameters exceed permissible limits. Apply targeted treatment before drinking.';
+          theme = 'orange';
+        } else {
+          overallClass = 'Class D';
+          title = 'Unsafe — Non-Potable';
+          summary = 'Severe parameter violation detected. Do not consume without multi-stage treatment.';
+          theme = 'rose';
+        }
+
+        // Treatment recommendations
+        const treatments = [];
+        if (ph < 6.5) treatments.push('Raise pH using a calcite/limestone neutralizing filter or soda ash dosing.');
+        if (ph > 8.5) treatments.push('Lower pH via food-grade acid neutralization or CO₂ injection before disinfection.');
+        if (turb > 1 && turb <= 5) treatments.push('Use 5-micron sediment filtration and boil or UV-disinfect before drinking.');
+        if (turb > 5) treatments.push('Apply alum coagulation, sedimentation, sand/activated-carbon filtration, and chlorination/UV.');
+        if (hard > 180 && hard <= hardMaxPerm) treatments.push('Consider ion-exchange water softening for appliances and plumbing to prevent limescale.');
+        if (hard > hardMaxPerm) treatments.push('Use Reverse Osmosis (RO) for drinking water and ion-exchange softening for household supply.');
+        if (treatments.length === 0) treatments.push('No corrective treatment required. Maintain routine periodic testing and clean storage.');
+
+        return {
+          wqi, phScore, turbScore, hardScore,
+          overallClass, title, summary, theme,
+          phLabel, phTone, phDesc,
+          turbLabel, turbTone, turbDesc,
+          usgsClass, hardTone, hardDesc,
+          treatments, hardMaxPerm
+        };
+      }
+
+      const THEME_MAP = {
+        emerald: { card: 'bg-emerald-50 border-emerald-200', badge: 'bg-emerald-600 text-white', score: 'text-emerald-600', pill: 'bg-emerald-100 text-emerald-700' },
+        amber:   { card: 'bg-amber-50 border-amber-200',     badge: 'bg-amber-500 text-white',   score: 'text-amber-600',   pill: 'bg-amber-100 text-amber-800' },
+        orange:  { card: 'bg-orange-50 border-orange-200',   badge: 'bg-orange-600 text-white',  score: 'text-orange-600',  pill: 'bg-orange-100 text-orange-800' },
+        rose:    { card: 'bg-rose-50 border-rose-200',       badge: 'bg-rose-600 text-white',    score: 'text-rose-600',    pill: 'bg-rose-100 text-rose-800' },
+        sky:     { card: 'bg-sky-50 border-sky-200',         badge: 'bg-sky-600 text-white',     score: 'text-sky-600',     pill: 'bg-sky-100 text-sky-700' }
+      };
+
+      // Charts
+      let barChart = null;
+      let radarChart = null;
+
+      function initCharts() {
+        const barCtx = document.getElementById('barChart').getContext('2d');
+        barChart = new Chart(barCtx, {
+          type: 'bar',
+          data: {
+            labels: ['pH Deviation', 'Turbidity (vs 5 NTU)', 'Hardness (vs Max)'],
+            datasets: [{
+              label: '% of Permissible Limit',
+              data: [0, 16, 18],
+              backgroundColor: ['#6366f1', '#f59e0b', '#0891b2'],
+              borderRadius: 8
+            }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { beginAtZero: true, suggestedMax: 120, ticks: { callback: v => v + '%' } }
+            }
+          }
+        });
+
+        const radarCtx = document.getElementById('radarChart').getContext('2d');
+        radarChart = new Chart(radarCtx, {
+          type: 'radar',
+          data: {
+            labels: ['pH Neutrality', 'Clarity', 'Mineral Balance', 'Disinfection Ready', 'Plumbing Safety'],
+            datasets: [{
+              label: 'Sample Score',
+              data: [95, 90, 92, 92, 90],
+              fill: true,
+              backgroundColor: 'rgba(2, 132, 199, 0.18)',
+              borderColor: '#0284c7',
+              pointBackgroundColor: '#0284c7'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              r: { min: 0, max: 100, ticks: { stepSize: 25, display: false } }
+            }
+          }
+        });
+      }
+
+      function renderClassifier() {
+        const res = classifyWater(state.ph, state.turbidity, state.hardness, state.standard);
+        const t = THEME_MAP[res.theme];
+
+        const verdictCard = document.getElementById('verdict-card');
+        verdictCard.className = `rounded-2xl border p-5 shadow-sm transition-colors ${t.card}`;
+        const badge = document.getElementById('verdict-badge');
+        badge.className = `px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide ${t.badge}`;
+        badge.textContent = res.overallClass;
+
+        document.getElementById('verdict-std-label').textContent = `Evaluated against ${state.standard === 'BIS' ? 'BIS IS 10500:2012' : 'WHO Guidelines'}`;
+        document.getElementById('verdict-title').textContent = res.title;
+        document.getElementById('verdict-summary').textContent = res.summary;
+
+        const wqiEl = document.getElementById('wqi-score');
+        wqiEl.className = `text-3xl font-extrabold ${t.score}`;
+        wqiEl.textContent = res.wqi;
+
+        // Parameter cards
+        const phPill = document.getElementById('ph-status-pill');
+        phPill.className = `px-2 py-0.5 rounded-full text-[11px] font-semibold ${THEME_MAP[res.phTone].pill}`;
+        phPill.textContent = res.phLabel;
+        document.getElementById('ph-card-val').textContent = state.ph.toFixed(1);
+        document.getElementById('ph-card-desc').textContent = res.phDesc;
+
+        const turbPill = document.getElementById('turb-status-pill');
+        turbPill.className = `px-2 py-0.5 rounded-full text-[11px] font-semibold ${THEME_MAP[res.turbTone].pill}`;
+        turbPill.textContent = res.turbLabel;
+        document.getElementById('turb-card-val').textContent = `${state.turbidity.toFixed(1)} NTU`;
+        document.getElementById('turb-card-desc').textContent = res.turbDesc;
+
+        const hardPill = document.getElementById('hard-status-pill');
+        hardPill.className = `px-2 py-0.5 rounded-full text-[11px] font-semibold ${THEME_MAP[res.hardTone].pill}`;
+        hardPill.textContent = res.usgsClass;
+        document.getElementById('hard-card-val').textContent = `${Math.round(state.hardness)} mg/L`;
+        document.getElementById('hard-card-desc').textContent = res.hardDesc;
+
+        document.getElementById('hardness-limit-hint').textContent = state.standard === 'BIS'
+          ? 'Accept: ≤ 200 · Max: 600'
+          : 'Desirable: ≤ 200 · High: > 500';
+
+        // Treatments
+        const listEl = document.getElementById('treatment-list');
+        listEl.innerHTML = res.treatments.map(item =>
+          `<li class="flex items-start gap-2"><span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-sky-600 shrink-0"></span><span>${item}</span></li>`
+        ).join('');
+
+        // Update charts
+        if (barChart && radarChart) {
+          const phUtil = state.ph >= 6.5 && state.ph <= 8.5
+            ? Math.round((Math.abs(state.ph - 7.5) / 1.0) * 85)
+            : Math.round(100 + (state.ph < 6.5 ? (6.5 - state.ph) * 35 : (state.ph - 8.5) * 35));
+          const turbUtil = Math.round((state.turbidity / 5) * 100);
+          const hardUtil = Math.round((state.hardness / res.hardMaxPerm) * 100);
+
+          barChart.data.labels = ['pH Margin', 'Turbidity (vs 5 NTU)', `Hardness (vs ${res.hardMaxPerm})`];
+          barChart.data.datasets[0].data = [phUtil, turbUtil, hardUtil];
+          barChart.data.datasets[0].backgroundColor = [
+            phUtil > 100 ? '#e11d48' : '#6366f1',
+            turbUtil > 100 ? '#e11d48' : '#f59e0b',
+            hardUtil > 100 ? '#e11d48' : '#0891b2'
+          ];
+          barChart.update();
+
+          const disinfectionReady = Math.round((res.turbScore * 0.65) + (state.ph <= 8.0 && state.ph >= 6.5 ? 35 : 15));
+          const plumbingSafety = Math.round((res.hardScore * 0.6) + (state.ph >= 6.5 ? 40 : 12));
+          radarChart.data.datasets[0].data = [
+            res.phScore,
+            res.turbScore,
+            res.hardScore,
+            Math.min(100, disinfectionReady),
+            Math.min(100, plumbingSafety)
+          ];
+          radarChart.update();
+        }
+      }
+
+      function renderSampleLog() {
+        document.getElementById('log-count-badge').textContent = state.samples.length;
+        const total = state.samples.length;
+        document.getElementById('stat-total').textContent = total;
+
+        if (total === 0) {
+          document.getElementById('stat-potable').textContent = '0%';
+          document.getElementById('stat-avg-wqi').textContent = '—';
+          document.getElementById('log-tbody').innerHTML = `
+            <tr>
+              <td colspan="8" class="py-10 text-center text-slate-500 text-sm">
+                No samples logged yet. Save a sample from the Classifier tab or click <strong>Load Sample Batch</strong>.
+              </td>
+            </tr>`;
+          return;
+        }
+
+        let potableCount = 0;
+        let wqiSum = 0;
+        const rowsHtml = state.samples.map((s) => {
+          const res = classifyWater(s.ph, s.turbidity, s.hardness, state.standard);
+          if (res.overallClass === 'Class A' || res.overallClass === 'Class B') potableCount++;
+          wqiSum += res.wqi;
+          const t = THEME_MAP[res.theme];
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-3 px-3 font-medium text-slate-900">${escapeHtml(s.name)}</td>
+              <td class="py-3 px-3">${s.ph.toFixed(1)}</td>
+              <td class="py-3 px-3">${s.turbidity.toFixed(1)}</td>
+              <td class="py-3 px-3">${Math.round(s.hardness)}</td>
+              <td class="py-3 px-3 text-slate-600">${res.usgsClass}</td>
+              <td class="py-3 px-3 font-bold ${t.score}">${res.wqi}</td>
+              <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-full text-xs font-semibold ${t.pill}">${res.overallClass}</span></td>
+              <td class="py-3 px-3 text-right space-x-2">
+                <button data-load-id="${s.id}" class="load-sample-btn text-xs font-semibold text-sky-600 hover:underline cursor-pointer">Inspect</button>
+                <button data-del-id="${s.id}" class="del-sample-btn text-xs font-semibold text-rose-600 hover:underline cursor-pointer">Delete</button>
+              </td>
+            </tr>`;
+        }).join('');
+
+        document.getElementById('stat-potable').textContent = Math.round((potableCount / total) * 100) + '%';
+        document.getElementById('stat-avg-wqi').textContent = Math.round(wqiSum / total);
+        document.getElementById('log-tbody').innerHTML = rowsHtml;
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+
+      function syncInputs(ph, turb, hard) {
+        state.ph = Math.max(0, Math.min(14, Number(ph) || 0));
+        state.turbidity = Math.max(0, Math.min(500, Number(turb) || 0));
+        state.hardness = Math.max(0, Math.min(2000, Number(hard) || 0));
+
+        document.getElementById('num-ph').value = state.ph;
+        document.getElementById('range-ph').value = state.ph;
+        document.getElementById('num-turbidity').value = state.turbidity;
+        document.getElementById('range-turbidity').value = Math.min(25, state.turbidity);
+        document.getElementById('num-hardness').value = state.hardness;
+        document.getElementById('range-hardness').value = Math.min(800, state.hardness);
+
+        renderClassifier();
+      }
+
+      function switchTab(tab) {
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          const active = btn.dataset.tab === tab;
+          btn.classList.toggle('tab-active', active);
+          btn.classList.toggle('tab-inactive', !active);
+        });
+        ['classifier', 'log', 'standards'].forEach(v => {
+          document.getElementById(`view-${v}`).classList.toggle('hidden', v !== tab);
+        });
+        if (tab === 'log') renderSampleLog();
+      }
+
+      // Event Listeners
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.querySelectorAll('.std-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.standard = btn.dataset.std;
+          document.querySelectorAll('.std-btn').forEach(b => {
+            const active = b.dataset.std === state.standard;
+            b.className = active
+              ? 'std-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-sky-700 shadow-sm cursor-pointer transition-all'
+              : 'std-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer transition-all';
+          });
+          renderClassifier();
+          renderSampleLog();
+        });
+      });
+
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = PRESETS[btn.dataset.preset];
+          if (!p) return;
+          document.getElementById('sample-name-input').value = p.name;
+          syncInputs(p.ph, p.turbidity, p.hardness);
+        });
+      });
+
+      ['ph', 'turbidity', 'hardness'].forEach(key => {
+        const numEl = document.getElementById(`num-${key}`);
+        const rangeEl = document.getElementById(`range-${key}`);
+        numEl.addEventListener('input', () => {
+          syncInputs(
+            key === 'ph' ? numEl.value : state.ph,
+            key === 'turbidity' ? numEl.value : state.turbidity,
+            key === 'hardness' ? numEl.value : state.hardness
+          );
+        });
+        rangeEl.addEventListener('input', () => {
+          syncInputs(
+            key === 'ph' ? rangeEl.value : state.ph,
+            key === 'turbidity' ? rangeEl.value : state.turbidity,
+            key === 'hardness' ? rangeEl.value : state.hardness
+          );
+        });
+      });
+
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        document.getElementById('sample-name-input').value = '';
+        syncInputs(7.2, 0.8, 110);
+      });
+
+      document.getElementById('btn-save-sample').addEventListener('click', () => {
+        const nameInput = document.getElementById('sample-name-input');
+        const name = nameInput.value.trim() || `Sample #${state.samples.length + 1}`;
+        state.samples.unshift({
+          id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+          name,
+          ph: state.ph,
+          turbidity: state.turbidity,
+          hardness: state.hardness
+        });
+        persistSamples();
+        renderSampleLog();
+        nameInput.value = '';
+        showToast(`Saved "${name}" to Sample Log`);
+      });
+
+      document.getElementById('log-tbody').addEventListener('click', (e) => {
+        const loadBtn = e.target.closest('.load-sample-btn');
+        const delBtn = e.target.closest('.del-sample-btn');
+        if (loadBtn) {
+          const item = state.samples.find(s => s.id === loadBtn.dataset.loadId);
+          if (item) {
+            document.getElementById('sample-name-input').value = item.name;
+            syncInputs(item.ph, item.turbidity, item.hardness);
+            switchTab('classifier');
+          }
+        } else if (delBtn) {
+          state.samples = state.samples.filter(s => s.id !== delBtn.dataset.delId);
+          persistSamples();
+          renderSampleLog();
+        }
+      });
+
+      document.getElementById('btn-load-demo-batch').addEventListener('click', () => {
+        Object.values(PRESETS).forEach((p, idx) => {
+          state.samples.push({
+            id: 'demo_' + Date.now().toString(36) + idx,
+            name: p.name,
+            ph: p.ph,
+            turbidity: p.turbidity,
+            hardness: p.hardness
+          });
+        });
+        persistSamples();
+        renderSampleLog();
+        showToast('Loaded 5 reference water samples');
+      });
+
+      document.getElementById('btn-clear-log').addEventListener('click', () => {
+        state.samples = [];
+        persistSamples();
+        renderSampleLog();
+        showToast('Sample log cleared');
+      });
+
+      document.getElementById('btn-export-csv').addEventListener('click', () => {
+        if (state.samples.length === 0) {
+          showToast('No samples to export');
+          return;
+        }
+        const header = 'Sample,pH,Turbidity_NTU,Hardness_mg_L,USGS_Class,WQI,Class\n';
+        const rows = state.samples.map(s => {
+          const r = classifyWater(s.ph, s.turbidity, s.hardness, state.standard);
+          return `"${s.name.replace(/"/g, '""')}",${s.ph},${s.turbidity},${s.hardness},"${r.usgsClass}",${r.wqi},"${r.overallClass}"`;
+        }).join('\n');
+        const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'water_quality_classification.csv';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Exported CSV');
+      });
+
+      document.getElementById('csv-import').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const lines = String(ev.target.result).split(/\r?\n/).filter(l => l.trim());
+          let added = 0;
+          lines.forEach((line, idx) => {
+            const parts = line.split(',').map(p => p.trim().replace(/^"|"$/g, ''));
+            if (parts.length < 4) return;
+            const ph = parseFloat(parts[1]);
+            const turb = parseFloat(parts[2]);
+            const hard = parseFloat(parts[3]);
+            if (idx === 0 && (isNaN(ph) || isNaN(turb) || isNaN(hard))) return;
+            if (!isNaN(ph) && !isNaN(turb) && !isNaN(hard)) {
+              state.samples.unshift({
+                id: 'csv_' + Date.now().toString(36) + idx,
+                name: parts[0] || `CSV Row ${idx + 1}`,
+                ph: Math.max(0, Math.min(14, ph)),
+                turbidity: Math.max(0, turb),
+                hardness: Math.max(0, hard)
+              });
+              added++;
+            }
+          });
+          persistSamples();
+          renderSampleLog();
+          showToast(added > 0 ? `Imported ${added} samples` : 'No valid rows found (use: name,ph,turbidity,hardness)');
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      function dismissSplash() {
+        const splash = document.getElementById('entry-splash');
+        const mainShell = document.getElementById('main-shell');
+        if (splash && !splash.classList.contains('splash-exit')) {
+          splash.classList.add('splash-exit');
+          if (mainShell) mainShell.classList.add('revealed');
+          setTimeout(() => { splash.style.display = 'none'; }, 560);
+        }
+      }
+
+      document.getElementById('btn-skip-splash').addEventListener('click', dismissSplash);
+
+      window.addEventListener('DOMContentLoaded', () => {
+        if (window.lucide) window.lucide.createIcons();
+        initCharts();
+        renderClassifier();
+        renderSampleLog();
+        setTimeout(dismissSplash, 1450);
+      });
+    })();
+  </script>
+</body>
+</html>
